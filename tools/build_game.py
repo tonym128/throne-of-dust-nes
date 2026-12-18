@@ -252,21 +252,21 @@ def write_ow3d_tables(path, champ_names):
         for r in ROOMS:
             f.write("    .byte " + ",".join(str(p[1]) for p in r["en_xy"]) + "\n")
         # World treasure chests: one per room (verified open-floor coords), items: 1=draught, 2=heal, 3=hp_up, 4=shield
+        # Where each land's chest stands if it gets one: each quest the
+        # game picks two lands at random (one health box, one shield).
         room_chests = [
-            # item 0 = no chest in that land: only two chests in the world
-            (180, 116, 0),  # 0 Caldera Rim
-            (84,  124, 0),  # 1 Sporewood
-            (76,  124, 0),  # 2 Glass Dunes
-            (172, 116, 0),  # 3 Aqueduct Basin
-            (172, 148, 2),  # 4 Ashen Hub: Health Heal (right near start)
-            (84,  124, 0),  # 5 Cryo Ridge
-            (76,  116, 0),  # 6 Rust Canyon
-            (84,  116, 4),  # 7 Iron Bastion: Shield
-            (68,  116, 0),  # 8 Trench Shore
+            (180, 116),  # 0 Caldera Rim
+            (84,  124),  # 1 Sporewood
+            (76,  124),  # 2 Glass Dunes
+            (172, 116),  # 3 Aqueduct Basin
+            (172, 148),  # 4 Ashen Hub
+            (84,  124),  # 5 Cryo Ridge
+            (76,  116),  # 6 Rust Canyon
+            (84,  116),  # 7 Iron Bastion
+            (68,  116),  # 8 Trench Shore
         ]
         f.write("room_chest_x:\n    .byte " + ",".join(str(c[0]) for c in room_chests) + "\n")
         f.write("room_chest_y:\n    .byte " + ",".join(str(c[1]) for c in room_chests) + "\n")
-        f.write("room_chest_item:\n    .byte " + ",".join(str(c[2]) for c in room_chests) + "\n")
         for i, r in enumerate(ROOMS):
             f.write(f'room{i}_name: .byte "{r["name"].strip()}", 0\n')
         for i, n in enumerate(champ_names):

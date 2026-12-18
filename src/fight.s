@@ -162,7 +162,10 @@ fight_init:
     lda champ
     cmp #SKIRMISH
     bcc @boxes
-    ldx #SKIRM_BOXES        ; ...a skirmish just 1
+    ldx #$00                ; ...a skirmish a 50/50 chance of one
+    jsr rng_next
+    bmi @boxes
+    ldx #SKIRM_BOXES
 @boxes:
     stx box_left
     lda #$FF

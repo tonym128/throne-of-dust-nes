@@ -128,7 +128,7 @@ SHIELD_PICKUP = 2    ; charges in an overworld shield
 SHIELD_BOX    = 3    ; charges in a duel supply box
 
 DUEL_BOXES    = 3    ; supply boxes in a champion duel
-SKIRM_BOXES   = 1    ; supply boxes in an overworld skirmish
+SKIRM_BOXES   = 1    ; supply boxes in an overworld skirmish (50% chance)
 DBOX_POTION   = 1
 DBOX_HEAL     = 2
 DBOX_HPUP     = 3
@@ -462,6 +462,10 @@ NUM_FOES = 18
 w_room:         .res NUM_FOES
 w_hp:           .res NUM_FOES
 save_end:
+; Stored right after the checksummed block so saves from v1.0-v1.2 still
+; load; out-of-range values are re-rolled on load.
+chest_heal_room: .res 1  ; land (0..8) holding the world's health box chest
+chest_shld_room: .res 1  ; land (0..8) holding the world's shield chest
 
 ; ---- Overworld entities ----
 MAX_BULLETS = 4

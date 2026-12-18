@@ -1396,6 +1396,64 @@ load_panel:
     jmp bank_select_A000
 
 ; ---------------------------------------------------------------------
+; The Nine Lands' two treasure chests sit in random lands each quest
+; ---------------------------------------------------------------------
+; Pick two different lands: one health box chest, one shield chest
+chest_rooms_roll:
+    jsr chest_rand9
+    sta chest_heal_room
+@again:
+    jsr chest_rand9
+    cmp chest_heal_room
+    beq @again
+    sta chest_shld_room
+    rts
+
+; A = random land 0..8
+chest_rand9:
+    jsr rng_next
+@m:
+    cmp #9
+    bcc @r
+    sbc #9
+    jmp @m
+@r:
+    rts
+
+; A save from before v1.3 has no chest lands: roll them, fresh and unopened
+chest_rooms_check:
+    lda chest_heal_room
+    cmp #9
+    bcs @bad
+    lda chest_shld_room
+    cmp #9
+    bcs @bad
+    cmp chest_heal_room
+    bne @ok
+@bad:
+    lda #$00
+    sta chest_flags
+    sta chest_flags+1
+    jmp chest_rooms_roll
+@ok:
+    rts
+
+; X = land -> A = ITEM_* in its chest, 0 if it has none (X preserved)
+room_chest_item:
+    cpx chest_heal_room
+    bne @s
+    lda #ITEM_HEAL
+    rts
+@s:
+    cpx chest_shld_room
+    bne @n
+    lda #ITEM_SHIELD
+    rts
+@n:
+    lda #$00
+    rts
+
+; ---------------------------------------------------------------------
 ; Battery save (PRG-RAM bank 1): "TOD1", checksum, quest state
 ; ---------------------------------------------------------------------
 SAVE_LEN = save_end - save_begin
@@ -1427,6 +1485,10 @@ save_game:
     jsr save_sum
     lda tmp0
     sta SAVE_SUM
+    lda chest_heal_room
+    sta SAVE_DATA + SAVE_LEN
+    lda chest_shld_room
+    sta SAVE_DATA + SAVE_LEN + 1
     ldx #$03
 @m:
     lda save_magic,x
@@ -1462,6 +1524,11 @@ save_check:
     inx
     cpx #SAVE_LEN
     bne @c
+    lda SAVE_DATA + SAVE_LEN
+    sta chest_heal_room
+    lda SAVE_DATA + SAVE_LEN + 1
+    sta chest_shld_room
+    jsr chest_rooms_check
 @yes:
     lda #WRAM_BANK_OW
     sta MMC5_PRG_RAM

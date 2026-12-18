@@ -616,6 +616,7 @@ quest_new:
     sta lives
     lda #MAX_DRAUGHTS
     sta v_draughts
+    jsr chest_rooms_roll
     lda #$00
     sta ow_inited
     rts
@@ -643,6 +644,7 @@ quest_ngplus:
     sta v_draughts
     lda #$01
     sta lives
+    jsr chest_rooms_roll
     lda #$00
     sta ow_inited
     rts

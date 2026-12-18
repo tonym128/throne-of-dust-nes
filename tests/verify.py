@@ -367,7 +367,13 @@ def main():
     g.calm()
     check(r.ram("v_draughts") == 3, "new quest starts with 3 draughts")
 
-    # 7a. Overworld treasure chest: stand at Ashen Hub chest (172, 148) and press A
+    hr, sr = r.ram("chest_heal_room"), r.ram("chest_shld_room")
+    check(hr < 9 and sr < 9 and hr != sr,
+          f"new quest hides the 2 chests in two random lands (health {hr}, shield {sr})")
+
+    # 7a. Overworld treasure chest: put the health chest in the Ashen Hub (172, 148), press A
+    r.set_ram("chest_heal_room", 4)
+    r.set_ram("chest_shld_room", 7)
     r.set_ram("v_hp", 50)
     r.set_ram("pilot_x", 172)
     r.set_ram("pilot_y", 148)
@@ -530,7 +536,7 @@ def main():
     g.shot("14_duel_box")
     expect_left = 2 if r.ram("champ") < 9 else 0
     check(r.ram("box_left") == expect_left,
-          f"a champion duel has 3 boxes, a skirmish 1 (left after first: {r.ram('box_left')})")
+          f"a champion duel has 3 boxes, a skirmish at most 1 (left after first: {r.ram('box_left')})")
 
     # Test shooting a Shield supply box directly
     r.set_ram("box_type", 4)            # DBOX_SHIELD

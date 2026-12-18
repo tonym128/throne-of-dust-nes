@@ -1937,7 +1937,7 @@ check_near_chest:
     lda #$00
     sta near_chest
     ldx ow_room
-    lda room_chest_item,x   ; 0 = this land has no chest
+    jsr room_chest_item     ; 0 = this land has no chest
     beq @far
     jsr chest_is_open
     bne @far
@@ -1976,7 +1976,7 @@ open_room_chest:
     sta fx_z+1
     lda #18
     sta fx_tmr+1
-    lda room_chest_item,x
+    jsr room_chest_item
     jmp ow_grant_item
 
 ; Spawn a loot drop where enemy slot Y just died (preserves X and Y)
