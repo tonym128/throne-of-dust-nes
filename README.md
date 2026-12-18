@@ -22,7 +22,16 @@ It needs an emulator with full MMC5 support (ExGrafix, 64 KB of battery PRG-RAM)
 - **Take their weapons.** Eight weapons with their own traits. Kill a champion and his
   weapon or gift is yours. Select switches weapons mid-duel.
 - **Spare or kill.** Sparing heals Varro fully and weakens Khal-Zur. Killing gives you his
-  arms. Three endings, decided by how many you spared.
+  arms and heals 40% of max HP (skirmish wins heal 10 HP). Three endings, decided by how many you spared.
+- **Getting health back.**
+  - *Overworld:* every land has a treasure chest (health box, max HP up, draught or shield) and a
+    healing spring that restores HP and refills draughts. Foes you shoot drop health boxes, shields,
+    draughts or max HP ups.
+  - *Shields:* each charge stops one hit, in the overworld or in a duel (up to 5). Charges you pick
+    up in the Nine Lands come with you into the next duel, and what's left comes back out.
+  - *Duels:* supply boxes appear at cover spots (health, draught, max HP up, shield). Shoot one or
+    dash to its spot to claim it. Start drinks a draught (+30 HP) but leaves you exposed for a second.
+  - *Winning:* killing a champion heals 40% of max HP, sparing one heals fully, a skirmish win heals 10.
 - **The throne clock.** After each of your duels two rival champions may fight off
   screen. The winner ranks up (more HP, accuracy and damage) and takes the loser's arms.
   The news screen types out what happened.
@@ -36,11 +45,11 @@ It needs an emulator with full MMC5 support (ExGrafix, 64 KB of battery PRG-RAM)
 | Overworld | | Duel | |
 |---|---|---|---|
 | D-pad | walk | hold B | lean out and aim |
-| A / B | jump / fire | A | fire (hold for the bow) |
+| A / B | jump (or open chest) / fire | A | fire (hold for the bow) |
 | Select | compass to the nearest champion | D-pad in cover | dash to another spot |
 | Select + ◀ ▶ | orbit the camera | A in cover | blind fire |
 | Select + ▲ / ▼ | free camera / snap behind | Select | next weapon |
-| Start | map (Select there saves) | | |
+| Start | map (Select there saves) | Start | drink a draught (+30 HP) |
 
 ## Building
 

@@ -714,6 +714,185 @@ render_3d_sprites:
     cpx #MAX_FX
     bne @e_loop
 
+    ; --- Draw Current Room's 3D Treasure Chest ---
+    ldx ow_room
+    lda room_chest_x,x
+    sta tmp0
+    lda room_chest_y,x
+    sta tmp1
+    jsr s3d_get_ground_z
+    sta tmp2
+    jsr project_3d_fast
+    lda proj_vis
+    jeq @draw_drops
+    lda proj_sx
+    sta mul_a
+    lda proj_sy
+    sta mul_b
+    ; check if chest is already opened -> acc_lo = 0 closed, 1 open
+    ldx ow_room
+    cpx #$08
+    beq @ch_r8
+    lda chest_flags
+    and spr_bit_tbl,x
+    jmp @ch_st
+@ch_r8:
+    lda chest_flags+1
+    and #$01
+@ch_st:
+    beq @ch_closed
+    lda #TILE_CHEST_OL
+    sta acc_lo
+    lda #$00                ; muted palette for empty chest
+    sta acc_hi
+    jmp @ch_emit
+@ch_closed:
+    lda #TILE_CHEST_L
+    sta acc_lo
+    lda #$03                ; bright gold/white palette
+    sta acc_hi
+@ch_emit:
+    ; left 8x16 half
+    lda mul_a
+    sec
+    sbc #$08
+    sta tmp0
+    lda mul_b
+    sec
+    sbc #13
+    sta tmp1
+    lda acc_lo
+    sta tmp2
+    lda acc_hi
+    sta tmp3
+    jsr emit_oam_8x16
+    ; right 8x16 half
+    lda mul_a
+    sta tmp0
+    lda mul_b
+    sec
+    sbc #13
+    sta tmp1
+    lda acc_lo
+    clc
+    adc #$02
+    sta tmp2
+    lda acc_hi
+    sta tmp3
+    jsr emit_oam_8x16
+    ; ground shadow
+    lda mul_a
+    sec
+    sbc #$04
+    sta tmp0
+    lda mul_b
+    sec
+    sbc #$02
+    sta tmp1
+    lda #TILE_SHAD_M
+    sta tmp2
+    lda #$00
+    sta tmp3
+    jsr emit_oam_8x16
+    ; bobbing [A] prompt when Varro is standing next to a closed chest
+    lda near_chest
+    beq @draw_drops
+    lda frame_lo
+    lsr a
+    lsr a
+    lsr a
+    and #$03
+    cmp #$03
+    bne @pb
+    lda #$01
+@pb:
+    sta tmp4
+    lda mul_a
+    sec
+    sbc #$04
+    sta tmp0
+    lda mul_b
+    sec
+    sbc #28
+    sec
+    sbc tmp4
+    sta tmp1
+    lda #TILE_PROMPT_A
+    sta tmp2
+    lda #$03
+    sta tmp3
+    jsr emit_oam_8x16
+
+    ; --- Draw Active Enemy Loot Drops ---
+@draw_drops:
+    ldx #$00
+@d_loop:
+    stx loop_i
+    lda drop_act,x
+    beq @d_next
+    sta acc_lo              ; item kind 1..3
+    lda drop_x,x
+    sta tmp0
+    lda drop_y,x
+    sta tmp1
+    lda drop_z,x
+    sta tmp2
+    jsr project_3d_fast
+    lda proj_vis
+    beq @d_next
+    lda proj_sx
+    sta mul_a
+    lda proj_sy
+    sta mul_b
+    ; bobbing offset 0..2
+    lda frame_lo
+    lsr a
+    lsr a
+    lsr a
+    clc
+    adc loop_i
+    and #$03
+    cmp #$03
+    bne @db
+    lda #$01
+@db:
+    sta tmp4
+    lda mul_a
+    sec
+    sbc #$04
+    sta tmp0
+    lda mul_b
+    sec
+    sbc #10
+    sec
+    sbc tmp4
+    sta tmp1
+    ldy acc_lo
+    lda drop_tile_tbl-1,y
+    sta tmp2
+    lda drop_pal_tbl-1,y
+    sta tmp3
+    jsr emit_oam_8x16
+    ; drop shadow
+    lda mul_a
+    sec
+    sbc #$04
+    sta tmp0
+    lda mul_b
+    sec
+    sbc #$02
+    sta tmp1
+    lda #TILE_SHAD_S
+    sta tmp2
+    lda #$00
+    sta tmp3
+    jsr emit_oam_8x16
+@d_next:
+    ldx loop_i
+    inx
+    cpx #MAX_DROPS
+    bne @d_loop
+
     ; --- Draw 3D Cross-Screen Resonance Compass Trail toward Next Undefeated Colossus! ---
     lda compass_tmr
     jeq @done_spr
@@ -937,6 +1116,9 @@ room_dist:
 
 room_grid_x:     .byte 0, 1, 2, 0, 1, 2, 0, 1, 2
 room_grid_y:     .byte 0, 0, 0, 1, 1, 1, 2, 2, 2
+spr_bit_tbl:     .byte $01,$02,$04,$08,$10,$20,$40,$80
+drop_tile_tbl:   .byte TILE_DROP_POT, TILE_DROP_HEAL, TILE_DROP_HPUP, TILE_DROP_SHLD
+drop_pal_tbl:    .byte $00, $03, $01, $03
 
 store_actor_proj:
     lda proj_dep

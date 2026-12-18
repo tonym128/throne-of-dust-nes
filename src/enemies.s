@@ -1073,6 +1073,17 @@ hurt_player:
     sta invuln_tmr
     lda #$01
     sta hud_dirty
+    lda v_shield            ; a shield charge stops the whole hit
+    beq @bare
+    dec v_shield
+    txa
+    pha
+    lda #SFX_SHIELD
+    jsr call_audio_play_sfx
+    pla
+    tax
+    rts
+@bare:
     ; every shot chips OW_HIT_HP x power off Varro's health
     lda #$00
     ldy en_t3

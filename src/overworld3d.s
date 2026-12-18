@@ -485,11 +485,18 @@ ow_load_room:
     sta compass_tmr
     sta fx_tmr+0
     sta fx_tmr+1
+    sta near_chest
     sta stream_rows_n
     sta stream_col_en
     sta ex_flushed
     lda #$FF
     sta refresh_row
+    ldx #(MAX_DROPS - 1)
+    lda #$00
+@cd:
+    sta drop_act,x
+    dex
+    bpl @cd
     ldx #(MAX_BULLETS - 1)
     lda #$00
 @cb:
@@ -1017,6 +1024,7 @@ ow_tick:
 
 @after_move:
     jsr update_bullets_3d
+    jsr update_drops_3d
     jsr foes_update
     lda player_dead
     beq @alive
@@ -1075,6 +1083,8 @@ ow_player_down:
     sta pilot_ground
     lda v_maxhp
     sta v_hp
+    lda #MAX_DRAUGHTS
+    sta v_draughts
     lda #CALM_BOSS
     sta ow_calm
     lda #NEAR_BOSS
@@ -1485,9 +1495,15 @@ update_mech_3d:
 ; UPDATE PILOT KAEL ON FOOT (VAULT ENTRY, SHRINE UPGRADE, FISSURES!)
 ; ---------------------------------------------------------------------
 update_pilot_3d:
+    jsr check_near_chest
     lda pad1_new
     and #BTN_A
     beq @pnj
+    lda near_chest
+    beq @try_jump
+    jsr open_room_chest
+    jmp @pnj
+@try_jump:
     lda pilot_ground
     beq @pnj
     lda #$03
@@ -1638,7 +1654,7 @@ update_pilot_3d:
     bne @chk_ph
     lda shrine_flags
     and #$01
-    bne @p_fire
+    jne @p_fire
     lda shrine_flags
     ora #$01
     sta shrine_flags
@@ -1657,8 +1673,18 @@ update_pilot_3d:
     jmp @p_fire
 
 @chk_ph:
-    cmp #$03            ; healing spring: 1 HP every 4 frames
+    cmp #$03            ; healing spring: refill draughts + 1 HP every 4 frames
     bne @p_fire
+    lda v_draughts
+    cmp #MAX_DRAUGHTS
+    bcs @spr_hp
+    lda #MAX_DRAUGHTS
+    sta v_draughts
+    lda #OWM_SPRING
+    jsr ow_message
+    lda #SFX_POWER
+    jsr call_audio_play_sfx
+@spr_hp:
     lda v_hp
     cmp v_maxhp
     bcs @p_fire
@@ -1831,6 +1857,7 @@ update_bullets_3d:
     bpl @hhurt
 @hdie:
     jsr foe_killed
+    jsr spawn_drop_from_en
     lda en_x,y
     sta fx_x+0
     lda en_y,y
@@ -1874,6 +1901,222 @@ update_fx_3d:
     inx
     cpx #MAX_FX
     bne @lp
+    rts
+
+; ---------------------------------------------------------------------
+; WORLD TREASURE CHESTS & ENEMY LOOT DROPS
+; ---------------------------------------------------------------------
+; A = 0 if current room's chest is closed, nonzero if already opened
+chest_is_open:
+    ldx ow_room
+    cpx #$08
+    beq @r8
+    lda chest_flags
+    and ow_bit_tbl,x
+    rts
+@r8:
+    lda chest_flags+1
+    and #$01
+    rts
+
+chest_mark_open:
+    ldx ow_room
+    cpx #$08
+    beq @r8
+    lda chest_flags
+    ora ow_bit_tbl,x
+    sta chest_flags
+    rts
+@r8:
+    lda chest_flags+1
+    ora #$01
+    sta chest_flags+1
+    rts
+
+check_near_chest:
+    lda #$00
+    sta near_chest
+    jsr chest_is_open
+    bne @far
+    ldx ow_room
+    lda pilot_x
+    sec
+    sbc room_chest_x,x
+    clc
+    adc #20
+    cmp #40
+    bcs @far
+    lda pilot_y
+    sec
+    sbc room_chest_y,x
+    clc
+    adc #20
+    cmp #40
+    bcs @far
+    lda #$01
+    sta near_chest
+@far:
+    rts
+
+open_room_chest:
+    jsr chest_mark_open
+    lda #$00
+    sta near_chest
+    ldx ow_room
+    lda room_chest_x,x
+    sta fx_x+1
+    lda room_chest_y,x
+    sta fx_y+1
+    lda pilot_z
+    clc
+    adc #$08
+    sta fx_z+1
+    lda #18
+    sta fx_tmr+1
+    lda room_chest_item,x
+    jmp ow_grant_item
+
+; Spawn a loot drop where enemy slot Y just died (preserves X and Y)
+spawn_drop_from_en:
+    stx tmp6
+    ldx #$00
+@f:
+    lda drop_act,x
+    beq @got
+    inx
+    cpx #MAX_DROPS
+    bne @f
+    ldx tmp6
+    rts
+@got:
+    lda en_x,y
+    sta drop_x,x
+    lda en_y,y
+    sta drop_y,x
+    lda en_z,y
+    sta drop_z,x
+    jsr rng_next
+    cmp #100
+    bcc @d_heal
+    cmp #160
+    bcc @d_shld
+    cmp #225
+    bcc @d_pot
+    lda #ITEM_HPUP
+    bne @d_set
+@d_shld:
+    lda #ITEM_SHIELD
+    bne @d_set
+@d_pot:
+    lda #ITEM_POTION
+    bne @d_set
+@d_heal:
+    lda #ITEM_HEAL
+@d_set:
+    sta drop_act,x
+    ldx tmp6
+    rts
+
+update_drops_3d:
+    ldx #(MAX_DROPS - 1)
+@lp:
+    lda drop_act,x
+    beq @nx
+    lda pilot_x
+    sec
+    sbc drop_x,x
+    clc
+    adc #14
+    cmp #28
+    bcs @nx
+    lda pilot_y
+    sec
+    sbc drop_y,x
+    clc
+    adc #14
+    cmp #28
+    bcs @nx
+    lda drop_act,x
+    pha
+    lda #$00
+    sta drop_act,x
+    stx tmp6
+    pla
+    jsr ow_grant_item
+    ldx tmp6
+@nx:
+    dex
+    bpl @lp
+    rts
+
+; Grant world item A (ITEM_POTION / ITEM_HEAL / ITEM_HPUP)
+ow_grant_item:
+    cmp #ITEM_SHIELD
+    bne @not_shld
+    lda v_shield
+    clc
+    adc #SHIELD_PICKUP
+    cmp #SHIELD_MAX + 1
+    bcc @sh_ok
+    lda #SHIELD_MAX
+@sh_ok:
+    sta v_shield
+    lda #$01
+    sta hud_dirty
+    lda #OWM_SHIELD
+    jmp @done
+@not_shld:
+    cmp #ITEM_POTION
+    beq @pot
+    cmp #ITEM_HPUP
+    beq @hpup
+    ; ITEM_HEAL: +30 HP
+    lda #30
+    jsr ow_heal_a
+    lda #OWM_HEAL30
+    jmp @done
+@pot:
+    lda v_draughts
+    cmp #MAX_DRAUGHTS
+    bcs @pot_full
+    inc v_draughts
+    lda #OWM_DRAUGHT
+    jmp @done
+@pot_full:
+    lda #20
+    jsr ow_heal_a
+    lda #OWM_HEAL20
+    jmp @done
+@hpup:
+    lda v_maxhp
+    clc
+    adc #10
+    bcc @mx_ok
+    lda #250
+@mx_ok:
+    cmp #251
+    bcc @mx_st
+    lda #250
+@mx_st:
+    sta v_maxhp
+    lda #20
+    jsr ow_heal_a
+    lda #OWM_HPUP
+@done:
+    jsr ow_message
+    lda #SFX_POWER
+    jmp call_audio_play_sfx
+
+ow_heal_a:
+    clc
+    adc v_hp
+    bcs @cap
+    cmp v_maxhp
+    bcc @st
+@cap:
+    lda v_maxhp
+@st:
+    sta v_hp
     rts
 
 ; ---------------------------------------------------------------------
@@ -2108,10 +2351,13 @@ stage_one_col:
 ;   Row 0: "AEGIS ########          LIVES:3 " (on foot: "PILOT HHH O2oooooooooo LIVES:3 ")
 ;   Row 1: "SEALS:oooooooo ASHEN HUB       " (or Free-Cam controls!)
 ; ---------------------------------------------------------------------
-HUD_HEART  = $04            ; full, empty
-HUD_ALIVE  = $06            ; champion holds his land
-HUD_SPARED = $07
-HUD_SLAIN  = $08
+HUD_HEART     = $04         ; full, empty
+HUD_ALIVE     = $06         ; champion holds his land
+HUD_SPARED    = $07
+HUD_SLAIN     = $08
+HUD_DRAUGHT_F = $0A         ; filled draught flask
+HUD_DRAUGHT_E = $0B         ; empty draught flask
+HUD_SHIELD  = $0C
 
 ; Line 1: VARRO [##########] LIVES 3
 ; Line 2: land name, then the nine champions' marks (or a message)
@@ -2176,15 +2422,35 @@ update_hud_strings:
     inx
     cpx #10
     bne @hpl
+    ; 3 draught pips at cols 18..20
+    ldx #$00
+@drp:
+    lda #HUD_DRAUGHT_F
+    cpx v_draughts
+    bcc @drs
+    lda #HUD_DRAUGHT_E
+@drs:
+    sta hud_line1+18,x
+    inx
+    cpx #MAX_DRAUGHTS
+    bne @drp
     ldx #$04
 @lv:
     lda str_lives,x
-    sta hud_line1+20,x
+    sta hud_line1+22,x
     dex
     bpl @lv
     lda lives
     ora #'0'
-    sta hud_line1+26
+    sta hud_line1+28
+    lda v_shield
+    beq @no_sh
+    lda #HUD_SHIELD
+    sta hud_line1+30
+    lda v_shield
+    ora #'0'
+    sta hud_line1+31
+@no_sh:
 
     ; Line 2: Free-Cam banner, a message, or land + champion marks
     lda cam_free
@@ -2246,14 +2512,26 @@ str_lives:   .byte "LIVES"
 str_freecam: .byte "FREE-CAM: D:PAN SEL+UP:FOLLOW "
 
 ; Overworld messages (line 2, about 3 seconds)
-OWM_SEALED = 0
-OWM_FREE   = 1
-OWM_SHRINE = 2
+OWM_SEALED  = 0
+OWM_FREE    = 1
+OWM_SHRINE  = 2
+OWM_SPRING  = 3
+OWM_DRAUGHT = 4
+OWM_HEAL20  = 5
+OWM_HEAL30  = 6
+OWM_HPUP    = 7
+OWM_SHIELD  = 8
 owm0: .byte "THE THRONE GATE IS SEALED", 0
 owm1: .byte "THIS LAND IS FREE", 0
 owm2: .byte "SHRINE: VARRO +20 MAX HP", 0
-owm_lo: .byte <owm0, <owm1, <owm2
-owm_hi: .byte >owm0, >owm1, >owm2
+owm3: .byte "SPRING: DRAUGHTS REFILLED", 0
+owm4: .byte "LOOT: +1 DRAUGHT", 0
+owm5: .byte "LOOT: +20 HP (FULL FLASKS)", 0
+owm6: .byte "HEALTH BOX: +30 HP", 0
+owm7: .byte "HEALTH UP: +10 MAX HP", 0
+owm8: .byte "SHIELD: BLOCKS 2 HITS", 0
+owm_lo: .byte <owm0, <owm1, <owm2, <owm3, <owm4, <owm5, <owm6, <owm7, <owm8
+owm_hi: .byte >owm0, >owm1, >owm2, >owm3, >owm4, >owm5, >owm6, >owm7, >owm8
 
 ; A = message id
 ow_message:

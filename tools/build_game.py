@@ -161,6 +161,9 @@ def build_ow_hud_font():
     tiles[0x07] = pat(["...11...", "..1..1..", ".1....1.", "1......1", ".1....1.", "..1..1..", "...11...", "........"])  # spared
     tiles[0x08] = pat(["3......3", ".3....3.", "..3..3..", "...33...", "..3..3..", ".3....3.", "3......3", "........"])  # slain
     tiles[0x09] = pat(["........", "33333333", "22222222", "11111111", "........", "........", "........", "........"])
+    tiles[0x0A] = pat(["...33...", "...22...", "..3223..", ".323323.", ".322223.", ".312213.", "..1111..", "........"])  # draught full
+    tiles[0x0B] = pat(["...11...", "...11...", "..1..1..", ".1....1.", ".1....1.", ".1....1.", "..1111..", "........"])  # draught empty
+    tiles[0x0C] = pat([".333333.", "32233223", "32333323", "32233223", ".322223.", "..3223..", "...33...", "........"])  # shield
     for code in range(0x20, 0x60):
         g = TW.FONT_5X7.get(chr(code))
         if not g:
@@ -248,6 +251,21 @@ def write_ow3d_tables(path, champ_names):
         f.write("room_en_y:\n")
         for r in ROOMS:
             f.write("    .byte " + ",".join(str(p[1]) for p in r["en_xy"]) + "\n")
+        # World treasure chests: one per room (verified open-floor coords), items: 1=draught, 2=heal, 3=hp_up, 4=shield
+        room_chests = [
+            (180, 116, 3),  # 0 Caldera Rim: Health Up
+            (84,  124, 1),  # 1 Sporewood: Draught
+            (76,  124, 4),  # 2 Glass Dunes: Shield
+            (172, 116, 3),  # 3 Aqueduct Basin: Health Up
+            (172, 148, 2),  # 4 Ashen Hub: Health Heal (right near start)
+            (84,  124, 1),  # 5 Cryo Ridge: Draught
+            (76,  116, 3),  # 6 Rust Canyon: Health Up
+            (84,  116, 4),  # 7 Iron Bastion: Shield
+            (68,  116, 1),  # 8 Trench Shore: Draught
+        ]
+        f.write("room_chest_x:\n    .byte " + ",".join(str(c[0]) for c in room_chests) + "\n")
+        f.write("room_chest_y:\n    .byte " + ",".join(str(c[1]) for c in room_chests) + "\n")
+        f.write("room_chest_item:\n    .byte " + ",".join(str(c[2]) for c in room_chests) + "\n")
         for i, r in enumerate(ROOMS):
             f.write(f'room{i}_name: .byte "{r["name"].strip()}", 0\n')
         for i, n in enumerate(champ_names):

@@ -150,6 +150,14 @@ fight_init:
     sta lock_t
     sta banner_t
     sta burn_t
+    sta p_drink_t
+    sta box_type
+    sta box_t
+    sta box_hpup_done
+    lda v_shield            ; shields picked up in the Nine Lands
+    sta p_shield
+    lda #45                 ; first supply box drops in ~3 seconds
+    sta box_cd
     lda #$FF
     sta burn_spot
     ldx #NUM_SHOTS - 1
@@ -174,16 +182,7 @@ fight_init:
     sta v_hp
 @hp_ok0:
     sta p_hp
-    ; one bar segment = maxhp / 20 (half segments)
-    lda v_maxhp
-    sta tmp0
-    lda #$00
-    sta tmp1
-    lda #20
-    sta tmp2
-    jsr div16_8
-    lda tmp0
-    sta p_unit
+    jsr calc_p_unit
     ; start with the handgun if Varro has it, else his first weapon
     lda #W_HANDGUN
     sta weapon
@@ -812,6 +811,14 @@ mv_swap:
     jsr calc_view
     lda view_id
     jsr load_view
+    ; dashing onto a supply box's cover spot collects it
+    lda box_type
+    beq @nobox_mv
+    lda spot
+    cmp box_node
+    bne @nobox_mv
+    jsr box_collect
+@nobox_mv:
     lda mv_dir
     cmp #MV_BACK
     beq @nohud              ; the view rises under the HUD row: add it later
@@ -898,6 +905,8 @@ fight_out:
     bcc @r
     lda p_hp
     sta v_hp
+    lda p_shield            ; unused charges go back out with Varro
+    sta v_shield
     lda #ST_RESULT
     jmp set_state
 @r:
@@ -940,6 +949,41 @@ player_update:
     bcc @alive
     rts
 @alive:
+    ; Drinking a draught locks Varro for ~1s and leaves him exposed
+    lda p_drink_t
+    beq @not_drinking
+    dec p_drink_t
+    lda #PS_COVER
+    sta p_state
+    lda #$00
+    sta bow_charge
+    sta p_walk
+    rts
+@not_drinking:
+    ; START: drink a draught (+30 HP, exposed for ~1 second)
+    lda pad1_new
+    and #BTN_START
+    beq @nostart
+    lda v_draughts
+    beq @nostart
+    lda p_hp
+    cmp v_maxhp
+    bcs @nostart
+    dec v_draughts
+    lda #DRAUGHT_HP
+    jsr player_heal_a
+    lda #DRINK_FRAMES
+    sta p_drink_t
+    lda #PS_COVER
+    sta p_state
+    lda #$00
+    sta bow_charge
+    sta p_walk
+    lda #BN_DRAUGHT
+    jsr banner
+    lda #SFX_POWER
+    jmp play_sfx
+@nostart:
     ; SELECT: next weapon Varro owns
     lda pad1_new
     and #BTN_SELECT
@@ -1203,6 +1247,16 @@ player_fire:
     sta hfx_y
     lda #$08
     sta hfx_t
+    ; sword slash can also break a supply box under the crosshair
+    lda cross_x
+    clc
+    adc #$07
+    sta tmp4
+    lda cross_y
+    clc
+    adc #$06
+    sta tmp5
+    jsr box_check_hit
     lda e_state
     cmp #ES_STRIKE
     beq @slash_hit
@@ -1471,6 +1525,10 @@ player_shot_lands:
     sta tmp5
     lda sh_dmg,x
     sta tmp3
+    jsr box_check_hit
+    bcc @chk_enemy
+    rts
+@chk_enemy:
     lda e_state
     cmp #ES_KO
     jeq @miss
@@ -1796,6 +1854,9 @@ enemy_shot_lands:
     lda p_state
     cmp #PS_KO
     bcs @r
+    lda p_drink_t           ; drinking leaves Varro exposed!
+    bne @exposed
+    lda p_state
     cmp #PS_AIM
     beq @exposed
     cmp #PS_FIRE
@@ -1874,9 +1935,61 @@ shot_dmg:
 @r:
     rts
 
+; Recompute p_unit = max(1, v_maxhp / 20)
+calc_p_unit:
+    lda v_maxhp
+    sta tmp0
+    lda #$00
+    sta tmp1
+    lda #20
+    sta tmp2
+    jsr div16_8
+    lda tmp0
+    bne @ok
+    lda #$01
+@ok:
+    sta p_unit
+    rts
+
+; Heal Varro by A HP (clamped to v_maxhp), marks HUD dirty
+player_heal_a:
+    clc
+    adc p_hp
+    bcs @cap
+    cmp v_maxhp
+    bcc @st
+@cap:
+    lda v_maxhp
+@st:
+    sta p_hp
+    lda #$01
+    sta hud_dirty
+    rts
+
 ; A = damage to Varro
 player_damage:
     sta tmp0
+    lda p_shield
+    beq @no_shield
+    dec p_shield
+    lda #$01
+    sta hud_dirty
+    lda #11
+    sta hfx_kind
+    lda #HIT_X
+    sta hfx_x
+    lda #HIT_Y - 16
+    sta hfx_y
+    lda #$08
+    sta hfx_t
+    lda p_shield
+    bne @sh_sfx
+    lda #BN_SH_GONE
+    jsr banner
+@sh_sfx:
+    lda #SFX_SHIELD
+    jmp play_sfx
+@no_shield:
     lda p_hp
     sec
     sbc tmp0
@@ -2944,13 +3057,34 @@ hud_build:
     iny
     bne @wn
 @wd:
-    ; this spot's cover: 3 pips
+    ; this spot's cover: 3 pips at cols 10..12
     ldx spot
     lda cov_hp,x
     lsr a
     adc #$00                ; 12 hp -> 6 half pips, round up
-    ldx #32 + 11
+    ldx #32 + 10
     jsr hud_pips
+    ; draught pips: 3 flasks at cols 14..16
+    ldx #$00
+@dr_hud:
+    lda #FHUD_DRT_F
+    cpx v_draughts
+    bcc @dr_put
+    lda #FHUD_DRT_E
+@dr_put:
+    sta hud2+14,x
+    inx
+    cpx #MAX_DRAUGHTS
+    bne @dr_hud
+    ; shield icon at col 17 when Varro has an active shield
+    lda p_shield
+    beq @no_sh_hud
+    lda #FHUD_SHIELD
+    sta hud2+17
+    lda p_shield
+    ora #'0'
+    sta hud2+18
+@no_sh_hud:
     ; champion bar
     lda e_hp_lo
     sta tmp0

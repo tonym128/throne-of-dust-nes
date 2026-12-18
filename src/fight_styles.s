@@ -39,6 +39,13 @@ BN_BURN     = 13
 BN_DODGE    = 14
 BN_AMBUSH   = 15
 BN_VOLLEY   = 16
+BN_DRAUGHT  = 17
+BN_BOX_DROP = 18
+BN_BOX_POT  = 19
+BN_BOX_HEAL = 20
+BN_BOX_HPUP = 21
+BN_BOX_SHLD = 22
+BN_SH_GONE  = 23
 
 ; A = banner id: shown for 1.5 s in place of HUD row 1
 banner:
@@ -82,8 +89,17 @@ bn13: .byte "YOUR COVER BURNS!", 0
 bn14: .byte "DODGED!", 0
 bn15: .byte "AMBUSH!", 0
 bn16: .byte "AXE VOLLEY!", 0
+bn17: .byte "DRAUGHT! +30 HP", 0
+bn18: .byte "SUPPLY DROP!", 0
+bn19: .byte "BOX: +1 DRAUGHT!", 0
+bn20: .byte "BOX: +25 HP!", 0
+bn21: .byte "BOX: +10 MAX HP!", 0
+bn22: .byte "BOX: SHIELD UP!", 0
+bn23: .byte "SHIELD GONE!", 0
 bn_lo: .byte <bn0,<bn1,<bn2,<bn3,<bn4,<bn5,<bn6,<bn7,<bn8,<bn9,<bn10,<bn11,<bn12,<bn13,<bn14,<bn15,<bn16
+       .byte <bn17,<bn18,<bn19,<bn20,<bn21,<bn22,<bn23
 bn_hi: .byte >bn0,>bn1,>bn2,>bn3,>bn4,>bn5,>bn6,>bn7,>bn8,>bn9,>bn10,>bn11,>bn12,>bn13,>bn14,>bn15,>bn16
+       .byte >bn17,>bn18,>bn19,>bn20,>bn21,>bn22,>bn23
 
 ; ---------------------------------------------------------------------
 ; A = chance (0..255) that a hidden champion charges instead of peeking
@@ -262,6 +278,7 @@ style_tick:
     dex
     bpl @rg
 @nr:
+    jsr box_tick
     lda burn_t
     beq @nb
     dec burn_t
@@ -430,6 +447,8 @@ draw_specials:
     lda tmp2
     jsr spr_push
 @ns:
+    jsr draw_duel_box
+    jsr draw_player_buffs
     jsr draw_burn
     lda spec
     cmp #SP_RAIN
@@ -643,6 +662,353 @@ lerp_t:
     lda tmp7
     sec
     sbc MMC5_MUL_B
+    rts
+
+; ---------------------------------------------------------------------
+; DUEL SUPPLY BOXES (Potion, Health, Health Up, Shield) & VARRO BUFFS
+; ---------------------------------------------------------------------
+box_tick:
+    lda p_state
+    cmp #PS_KO
+    bcs @r
+    lda e_state
+    cmp #ES_KO
+    beq @r
+    lda box_type
+    jne @active
+    ; wait for spawn cooldown (every 4th frame)
+    lda frame_lo
+    and #$03
+    bne @r
+    lda box_cd
+    beq @spawn
+    dec box_cd
+    bne @r
+@spawn:
+    ; pick a visible node != spot (preferring != e_node)
+    lda #12
+    sta tmp4
+@try:
+    jsr rng_next
+    and #$07
+    cmp #$06
+    bcs @again
+    cmp spot
+    beq @again
+    cmp e_node
+    beq @again
+    sta tmp5
+    jsr node_rec
+    ldy #$07
+    lda (ptr1),y
+    and #$01
+    bne @found
+@again:
+    dec tmp4
+    bne @try
+    ; fallback: scan 0..5 for any visible node != spot
+    lda #$00
+    sta tmp5
+@scan:
+    lda tmp5
+    cmp spot
+    beq @snx
+    jsr node_rec
+    ldy #$07
+    lda (ptr1),y
+    and #$01
+    bne @found
+@snx:
+    inc tmp5
+    lda tmp5
+    cmp #$06
+    bne @scan
+    lda #30
+    sta box_cd
+@r:
+    rts
+@found:
+    lda tmp5
+    sta box_node
+    jsr rng_next
+    cmp #85
+    bcc @t_heal
+    cmp #160
+    bcc @t_pot
+    cmp #225
+    bcc @t_shld
+    lda box_hpup_done
+    bne @t_heal
+    inc box_hpup_done
+    lda #DBOX_HPUP
+    bne @t_set
+@t_shld:
+    lda #DBOX_SHIELD
+    bne @t_set
+@t_pot:
+    lda #DBOX_POTION
+    bne @t_set
+@t_heal:
+    lda #DBOX_HEAL
+@t_set:
+    sta box_type
+    lda #240                ; ~8 seconds before despawn
+    sta box_t
+    lda banner_t
+    bne @snd
+    lda #BN_BOX_DROP
+    jsr banner
+@snd:
+    lda #SFX_COMPASS
+    jmp play_sfx
+@active:
+    lda frame_lo
+    and #$01
+    bne @r
+    dec box_t
+    bne @r
+    lda #$00
+    sta box_type
+    lda #90                 ; ~6 seconds until next supply box
+    sta box_cd
+    rts
+
+; Compute box_x, box_y in current view. C=1 visible, C=0 offscreen.
+box_place:
+    lda box_node
+    jsr node_rec
+    ldy #$07
+    lda (ptr1),y
+    and #$01
+    beq @off
+    ldy #$00
+    lda (ptr1),y
+    sta box_x
+    ldy #$01
+    lda (ptr1),y
+    sec
+    sbc #18
+    sta box_y
+    sec
+    rts
+@off:
+    clc
+    rts
+
+; Check if a shot/slash at (tmp4, tmp5) hits the active supply box. C=1 hit.
+box_check_hit:
+    lda box_type
+    beq @no
+    jsr box_place
+    bcc @no
+    lda tmp4
+    sec
+    sbc box_x
+    clc
+    adc #16
+    cmp #32
+    bcs @no
+    lda tmp5
+    sec
+    sbc box_y
+    clc
+    adc #$06
+    cmp #28
+    bcs @no
+    lda #10
+    sta hfx_kind
+    lda box_x
+    sec
+    sbc #$04
+    sta hfx_x
+    lda box_y
+    sta hfx_y
+    lda #$08
+    sta hfx_t
+    jsr box_collect
+    sec
+    rts
+@no:
+    clc
+    rts
+
+; Claim the active supply box (called from shot hit or cover dash arrival)
+box_collect:
+    lda box_type
+    pha
+    lda #$00
+    sta box_type
+    lda #105                ; ~7 seconds until next drop
+    sta box_cd
+    pla
+    cmp #DBOX_POTION
+    beq @pot
+    cmp #DBOX_HPUP
+    beq @hpup
+    cmp #DBOX_SHIELD
+    beq @shld
+    ; DBOX_HEAL: +25 HP
+@heal25:
+    lda #25
+    jsr player_heal_a
+    lda #BN_BOX_HEAL
+    jmp @done
+@pot:
+    lda v_draughts
+    cmp #MAX_DRAUGHTS
+    bcs @heal25
+    inc v_draughts
+    lda #$01
+    sta hud_dirty
+    lda #BN_BOX_POT
+    jmp @done
+@hpup:
+    lda v_maxhp
+    clc
+    adc #10
+    bcc @mx_ok
+    lda #250
+@mx_ok:
+    cmp #251
+    bcc @mx_st
+    lda #250
+@mx_st:
+    sta v_maxhp
+    jsr calc_p_unit
+    lda #20
+    jsr player_heal_a
+    lda #BN_BOX_HPUP
+    jmp @done
+@shld:
+    lda p_shield
+    clc
+    adc #SHIELD_BOX
+    cmp #SHIELD_MAX + 1
+    bcc @sh_ok
+    lda #SHIELD_MAX
+@sh_ok:
+    sta p_shield
+    lda #$01
+    sta hud_dirty
+    lda #BN_BOX_SHLD
+@done:
+    jsr banner
+    lda #SFX_POWER
+    jmp play_sfx
+
+draw_duel_box:
+    lda box_type
+    beq @r
+    jsr box_place
+    bcc @r
+    lda box_t
+    cmp #45
+    bcs @vis
+    lda frame_lo
+    and #$04
+    bne @r
+@vis:
+    lda frame_lo
+    lsr a
+    lsr a
+    lsr a
+    and #$03
+    cmp #$03
+    bne @bob
+    lda #$01
+@bob:
+    sta tmp3
+    lda box_y
+    sec
+    sbc tmp3
+    sta tmp2                ; draw y
+    ldx box_type
+    lda dbox_tile-1,x
+    sta tmp0
+    lda dbox_pal-1,x
+    sta tmp1
+    lda box_x
+    sec
+    sbc #$08
+    tax
+    lda tmp2
+    jsr spr_push
+    ldx box_type
+    lda dbox_tile-1,x
+    clc
+    adc #$02
+    sta tmp0
+    lda dbox_pal-1,x
+    sta tmp1
+    ldx box_x
+    lda tmp2
+    jmp spr_push
+@r:
+    rts
+
+dbox_tile: .byte (24*2+1), (22*2+1), (26*2+1), (28*2+1)
+dbox_pal:  .byte $00,      $03,      $03,      $01
+
+draw_player_buffs:
+    lda p_drink_t
+    beq @chk_sh
+    lda #(30*2+1)           ; drinking flask
+    sta tmp0
+    lda #$03
+    sta tmp1
+    lda #PLAYER_X - SHUF_C + 32
+    clc
+    adc p_pos
+    tax
+    lda #PLAYER_Y + 26
+    jsr spr_push
+    lda #(31*2+1)           ; rising healing '+'
+    sta tmp0
+    lda #$03
+    sta tmp1
+    lda frame_lo
+    lsr a
+    lsr a
+    and #$07
+    sta tmp2
+    lda #PLAYER_Y + 12
+    sec
+    sbc tmp2
+    pha
+    lda #PLAYER_X - SHUF_C + 36
+    clc
+    adc p_pos
+    tax
+    pla
+    jsr spr_push
+@chk_sh:
+    lda p_shield
+    beq @r
+    lda frame_lo
+    and #$01
+    bne @r
+    lda #(15*2+1)           ; Varro's glowing shield
+    sta tmp0
+    lda #$01
+    sta tmp1
+    lda #PLAYER_X - SHUF_C + 40
+    clc
+    adc p_pos
+    sta tmp3
+    tax
+    lda #PLAYER_Y + 32
+    jsr spr_push
+    lda #(16*2+1)
+    sta tmp0
+    lda #$01
+    sta tmp1
+    lda tmp3
+    clc
+    adc #$08
+    tax
+    lda #PLAYER_Y + 32
+    jmp spr_push
+@r:
     rts
 
 .include "gen/fight_data.inc"

@@ -614,6 +614,8 @@ quest_new:
     sta v_weapons
     lda #START_LIVES
     sta lives
+    lda #MAX_DRAUGHTS
+    sta v_draughts
     lda #$00
     sta ow_inited
     rts
@@ -632,9 +634,13 @@ quest_ngplus:
     sta spared_n
     sta slain_n
     sta quest_won
+    sta chest_flags
+    sta chest_flags+1
     inc ng_plus
     lda v_maxhp
     sta v_hp
+    lda #MAX_DRAUGHTS
+    sta v_draughts
     lda #$01
     sta lives
     lda #$00
@@ -1129,12 +1135,17 @@ result_tick:
     lda #<str_legion
     ldy #>str_legion
     jsr set_str
-    ldy #12
+    ldy #11
     jsr print_center
     lda #<str_falls
     ldy #>str_falls
     jsr set_str
-    ldy #14
+    ldy #13
+    jsr print_center
+    lda #<str_sk_heal
+    ldy #>str_sk_heal
+    jsr set_str
+    ldy #16
     jsr print_center
     lda #$00
     sta menu_n
@@ -1249,6 +1260,13 @@ result_tick:
     sta champ_st,x
     inc slain_n
     jsr grant_reward
+    ; spoils of the kill: heal ~40% of max HP (v_maxhp * 103 >> 8)
+    lda v_maxhp
+    sta MMC5_MUL_A
+    lda #103
+    sta MMC5_MUL_B
+    lda MMC5_MUL_B
+    jsr heal_varro_a
 @clock:
     jsr throne_clock
     bcc @home
@@ -1259,6 +1277,8 @@ result_tick:
     jsr save_game
     jmp to_overworld
 @skirm_done:
+    lda #SKIRMISH_HEAL
+    jsr heal_varro_a
     ldx skirm_foe
     cpx #NUM_FOES
     bcs @home
@@ -1287,6 +1307,8 @@ result_tick:
     ; wake at the Ashen Hub, healed
     lda v_maxhp
     sta v_hp
+    lda #MAX_DRAUGHTS
+    sta v_draughts
     lda #HUB_ROOM
     sta ow_room
     lda #128
@@ -1297,6 +1319,19 @@ result_tick:
     jsr save_game
     jmp to_overworld
 
+; Add A to v_hp, clamped to v_maxhp
+heal_varro_a:
+    clc
+    adc v_hp
+    bcs @cap
+    cmp v_maxhp
+    bcc @st
+@cap:
+    lda v_maxhp
+@st:
+    sta v_hp
+    rts
+
 str_kneels:  .byte "KNEELS IN THE", $0A, "DUST.", 0
 str_spare:   .byte "SPARE", 0
 str_kill:    .byte "KILL", 0
@@ -1304,6 +1339,7 @@ str_spare_d: .byte "SPARE: VARRO", $0A, "HEALS, THE", $0A, "THRONE WEAKENS", 0
 str_take:    .byte "KILL: TAKE HIS", 0
 str_legion:  .byte "THE LEGIONNAIRE", 0
 str_falls:   .byte "FALLS IN THE DUST", 0
+str_sk_heal: .byte "SPOILS: +10 HP", 0
 str_king:    .byte "KHAL-ZUR HAS FALLEN", 0
 str_throne:  .byte "THE THRONE IS EMPTY", 0
 str_vfallen: .byte "VARRO HAS FALLEN", 0
@@ -1622,13 +1658,33 @@ map_tick:
     lda #<str_lv
     ldy #>str_lv
     jsr set_str
-    ldx #16
+    ldx #15
     ldy #24
     jsr print_direct
     lda lives
-    ldx #22
+    ldx #21
     ldy #24
     jsr print_num
+    ; draught pips on row 24, cols 24..26
+    ldx #24
+    ldy #24
+    jsr nt_addr
+    lda PPUSTATUS
+    lda tmp2
+    sta PPUADDR
+    lda tmp3
+    sta PPUADDR
+    ldx #$00
+@dr:
+    lda #FHUD_DRT_F
+    cpx v_draughts
+    bcc @drp
+    lda #FHUD_DRT_E
+@drp:
+    sta PPUDATA
+    inx
+    cpx #MAX_DRAUGHTS
+    bne @dr
     ; arms: owned weapons as 3-letter codes
     ldx #3
     ldy #26

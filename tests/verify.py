@@ -361,6 +361,198 @@ def main():
     r3.tap("A")
     check(g3.wait_state(ST_GAMEOVER, 600), "losing the last life: GAME OVER")
 
+    print("7. World loot boxes, spoils of kill, draughts, and duel supply boxes")
+    r.lib.retro_reset()
+    g.new_quest()
+    g.calm()
+    check(r.ram("v_draughts") == 3, "new quest starts with 3 draughts")
+
+    # 7a. Overworld treasure chest: stand at Ashen Hub chest (172, 148) and press A
+    r.set_ram("v_hp", 50)
+    r.set_ram("pilot_x", 172)
+    r.set_ram("pilot_y", 148)
+    r.step(6)
+    check(r.ram("near_chest") == 1, "standing at Ashen Hub chest shows open prompt")
+    g.shot("10_chest_prompt")
+    r.tap("A")
+    r.step(6)
+    check((r.ram("chest_flags") & (1 << 4)) != 0, "pressing A opens the room treasure chest")
+    check(r.ram("v_hp") == 80, f"Ashen Hub chest heals +30 HP (got {r.ram('v_hp')})")
+    g.shot("11_chest_open")
+    r.tap("A")
+    r.step(4)
+    check(r.ram("v_hp") == 80, "opened chest cannot be looted twice")
+
+    # 7b. Enemy drop: spawn a Health Up drop at Varro and verify auto-pickup by walking
+    r.set_ram("drop_x", 172, 0)
+    r.set_ram("drop_y", 148, 0)
+    r.set_ram("drop_z", 11, 0)
+    r.set_ram("drop_act", 3, 0)         # ITEM_HPUP
+    r.step(4)
+    check(r.ram("drop_act", 0) == 0, "walking over an enemy drop collects it")
+    check(r.ram("v_maxhp") == 110, f"Health Up drop raises max HP to 110 (got {r.ram('v_maxhp')})")
+
+    # 7b2. Shield drop: picked up by walking over it, then stops an overworld shot
+    r.set_ram("v_shield", 0)
+    r.set_ram("drop_x", 172, 0)
+    r.set_ram("drop_y", 148, 0)
+    r.set_ram("drop_z", 11, 0)
+    r.set_ram("drop_act", 4, 0)         # ITEM_SHIELD
+    r.step(4)
+    check(r.ram("drop_act", 0) == 0 and r.ram("v_shield") == 2,
+          f"shield drop gives 2 shield charges (got {r.ram('v_shield')})")
+    g.shot("11b_shield_hud")
+    hp = r.ram("v_hp")
+    r.set_ram("invuln_tmr", 0)
+    r.set_ram("ow_calm", 0)
+    for k in (("eb_x", r.ram("pilot_x")), ("eb_y", r.ram("pilot_y")), ("eb_z", r.ram("pilot_z") + 4),
+              ("eb_tmr", 20), ("eb_pow", 1), ("eb_vxl", 0), ("eb_vxh", 0), ("eb_vyl", 0), ("eb_vyh", 0)):
+        r.set_ram(k[0], k[1], 0)
+    r.step(3)
+    check(r.ram("v_hp") == hp and r.ram("v_shield") == 1,
+          f"a shield charge stops an overworld shot (hp {hp}->{r.ram('v_hp')}, shield {r.ram('v_shield')})")
+    r.set_ram("invuln_tmr", 255)
+    r.set_ram("ow_calm", 255)
+
+    # Also test real enemy kill drops a loot box
+    r.set_ram("en_act", 1, 0)
+    r.set_ram("en_x", 150, 0)
+    r.set_ram("en_y", 148, 0)
+    r.set_ram("en_z", 11, 0)
+    r.set_ram("en_hp", 1, 0)
+    r.set_ram("pilot_x", 120)
+    r.set_ram("pilot_y", 148)
+    r.set_ram("bul_act", 1, 0)
+    r.set_ram("bul_x", 148, 0)
+    r.set_ram("bul_y", 148, 0)
+    r.set_ram("bul_z", 15, 0)
+    r.set_ram("bul_dx", 2, 0)
+    r.set_ram("bul_dy", 0, 0)
+    r.set_ram("bul_tmr", 20, 0)
+    r.set_ram("bul_pow", 1, 0)
+    r.step(6)
+    check(r.ram("en_act", 0) == 0 and r.ram("drop_act", 0) in (1, 2, 3),
+          f"killing an overworld foe drops a loot box (kind={r.ram('drop_act', 0)})")
+    g.shot("12_enemy_drop")
+
+    # 7c. Healing spring refills draughts
+    r.set_ram("v_draughts", 1)
+    r.set_ram("pilot_x", 168)
+    r.set_ram("pilot_y", 128)           # Ashen Hub healing spring (col 3)
+    r.step(6)
+    check(r.ram("v_draughts") == 3, f"healing spring refills draughts to 3 (got {r.ram('v_draughts')})")
+
+    # 7d. Spoils of the kill: champion kill heals ~40% max HP; skirmish win heals +10 HP
+    r.set_ram("pilot_x", 128)
+    r.set_ram("pilot_y", 150)           # away from Room 0's chest at (180, 116)
+    r.set_ram("v_maxhp", 100)
+    r.set_ram("v_hp", 30)
+    g.to_screen(ST_RESULT, champ=0, room=0)
+    r.set_ram("result_win", 1)
+    r.set_ram("sub_state", 0)
+    r.step(60)
+    r.tap("DOWN")                       # select KILL
+    r.step(4)
+    r.tap("A")
+    for _ in range(900):
+        r.step(1)
+        if g.st() == ST_NEWS:
+            r.step(120)
+            r.tap("A")
+            r.step(4)
+            r.tap("A")
+        if g.st() == ST_OVERWORLD:
+            break
+    check(r.ram("v_hp") == 70, f"killing a champion heals ~40% max HP (30 -> {r.ram('v_hp')})")
+    r.step(120)
+
+    r.set_ram("v_hp", 50)
+    g.to_screen(ST_RESULT, champ=9, room=4)
+    r.set_ram("result_win", 1)
+    r.set_ram("sub_state", 0)
+    r.step(60)
+    r.tap("A")
+    g.wait_state(ST_OVERWORLD, 600)
+    check(r.ram("v_hp") == 60, f"winning a skirmish heals +10 HP (50 -> {r.ram('v_hp')})")
+    r.step(120)
+
+    # 7e. Duel draughts (START) + exposure window + duel loot boxes (shoot, dash, shield)
+    r.set_ram("v_hp", 40)
+    r.set_ram("v_draughts", 3)
+    r.set_ram("v_shield", 2)
+    g.to_screen(ST_FIGHT, champ=0, room=0)
+    g.wait_state(ST_FIGHT, 300)
+    r.step(60)
+    check(r.ram("p_shield") == 2, f"overworld shield charges carry into the duel (p_shield={r.ram('p_shield')})")
+    r.set_ram("p_shield", 0)
+    r.set_ram("e_state", ES_HIDE)
+    r.set_ram("e_timer", 120)
+    for i in range(6):
+        r.set_ram("sh_t", 0, i)
+    r.tap("START")
+    r.step(4)
+    check(r.ram("v_draughts") == 2 and r.ram("p_hp") == 70,
+          f"START drinks a draught (+30 HP -> {r.ram('p_hp')}, draughts={r.ram('v_draughts')})")
+    check(r.ram("p_drink_t") > 40, f"drinking opens ~1s exposure window (p_drink_t={r.ram('p_drink_t')})")
+    g.shot("13_duel_drink")
+    # Verify exposure: enemy shot landing while drinking hits even in cover (doesn't just chip cover)
+    r.set_ram("e_acc_bonus", 200)       # guarantee accuracy hit
+    r.set_ram("sh_t", 1, 3)             # enemy shot slot 3 landing next frame
+    r.set_ram("sh_tot", 5, 3)
+    r.step(3)
+    check(r.ram("p_hp") < 70, f"enemy shot hits Varro during drinking exposure window (70 -> {r.ram('p_hp')})")
+    r.set_ram("e_acc_bonus", 0)
+    r.step(70)
+    check(r.ram("p_drink_t") == 0, "exposure window expires after ~1 second")
+
+    # Wait for a duel box to spawn naturally (box_cd starts at 45 * 4 = 180 frames)
+    for _ in range(240):
+        if r.ram("box_type") != 0:
+            break
+        r.step(1)
+    check(r.ram("box_type") in (1, 2, 3, 4), f"supply box spawns during duel (type={r.ram('box_type')})")
+    g.shot("14_duel_box")
+
+    # Test shooting a Shield supply box directly
+    r.set_ram("box_type", 4)            # DBOX_SHIELD
+    r.set_ram("box_node", 4)            # visible in view 1 (center front)
+    r.set_ram("box_t", 200)
+    r.step(2)
+    bx, by = r.ram("box_x"), r.ram("box_y")
+    r.set_ram("cross_x", bx - 7)
+    r.set_ram("cross_y", by)
+    r.set_ram("weapon", 4)              # handgun
+    r.set_ram("p_cool", 0)
+    r.hold(["B"])
+    r.step(2)
+    r.hold(["B", "A"])
+    r.step(2)
+    r.hold(["B"])
+    r.step(12)
+    r.hold([])
+    check(r.ram("box_type") == 0 and r.ram("p_shield") == 3,
+          f"shooting a shield box claims it (shield={r.ram('p_shield')})")
+    g.shot("15_duel_shield")
+
+    # Test shield absorbs an incoming hit with 0 HP lost
+    hp_before = r.ram("p_hp")
+    r.set_ram("spec", 1)                # SP_RAIN landing on Varro's spot
+    r.set_ram("spec_spot", r.ram("spot"))
+    r.set_ram("spec_t", 1)
+    r.step(4)
+    check(r.ram("p_hp") == hp_before and r.ram("p_shield") == 2,
+          f"Varro shield blocks incoming hit (HP {hp_before}->{r.ram('p_hp')}, shield={r.ram('p_shield')})")
+
+    # Test dashing to a Health Up supply box collects it on arrival
+    max_before = r.ram("v_maxhp")
+    r.set_ram("box_type", 3)            # DBOX_HPUP
+    r.set_ram("box_node", 4)            # spot 4 = row 1, col 1 (UP from spot 1!)
+    r.set_ram("box_t", 200)
+    r.tap("UP")
+    r.step(40)
+    check(r.ram("spot") == 4 and r.ram("box_type") == 0 and r.ram("v_maxhp") == max_before + 10,
+          f"dashing to a box collects it (spot={r.ram('spot')}, maxhp={r.ram('v_maxhp')})")
+
     print()
     if failures:
         print(f"{len(failures)} FAILED:")

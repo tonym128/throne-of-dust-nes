@@ -111,9 +111,30 @@ CS_SLAIN   = 2      ; by Varro
 CS_FALLEN  = 3      ; by a rival, off-screen
 HUB_ROOM   = 4      ; Khal-Zur's gate
 
-START_LIVES  = 3
-START_HP     = 100
-SKIRMISH     = 9    ; champ index of the Legionnaire
+START_LIVES   = 3
+START_HP      = 100
+MAX_DRAUGHTS  = 3
+DRAUGHT_HP    = 30
+DRINK_FRAMES  = 60
+SKIRMISH_HEAL = 10
+SKIRMISH      = 9    ; champ index of the Legionnaire
+
+ITEM_POTION   = 1
+ITEM_HEAL     = 2
+ITEM_HPUP     = 3
+ITEM_SHIELD   = 4
+SHIELD_MAX    = 5    ; shield charges: each one stops a hit
+SHIELD_PICKUP = 2    ; charges in an overworld shield
+SHIELD_BOX    = 3    ; charges in a duel supply box
+
+DBOX_POTION   = 1
+DBOX_HEAL     = 2
+DBOX_HPUP     = 3
+DBOX_SHIELD   = 4
+
+FHUD_DRT_F    = $05
+FHUD_DRT_E    = $06
+FHUD_SHIELD   = $07
 
 ; ---- Songs (tools/music_gen.py) ----
 SONG_OVERTURE    = 0
@@ -165,6 +186,15 @@ TILE_FLAME0     = $D3
 TILE_FLAME1     = $D5
 TILE_STAR       = $D7
 TILE_ALERT      = $D9
+TILE_CHEST_L    = $DB
+TILE_CHEST_R    = $DD
+TILE_CHEST_OL   = $DF
+TILE_CHEST_OR   = $E1
+TILE_DROP_POT   = $E3
+TILE_DROP_HEAL  = $E5
+TILE_DROP_HPUP  = $E7
+TILE_PROMPT_A   = $E9
+TILE_DROP_SHLD  = $EB
 CINE_LINE       = 190
 VIEW_WT         = 48
 VIEW_HT         = 38
@@ -418,6 +448,9 @@ ng_plus:        .res 1   ; 0 = first quest, 1+ = New Game+ cycles
 spared_n:       .res 1
 slain_n:        .res 1
 shrine_flags:   .res 1
+v_draughts:     .res 1   ; healing draughts carried (0..MAX_DRAUGHTS)
+v_shield:       .res 1   ; shield charges carried between overworld and duels
+chest_flags:    .res 2   ; 9 bits: opened world treasure chests (rooms 0..8)
 s_room:         .res 1
 s_x:            .res 1
 s_y:            .res 1
@@ -486,6 +519,12 @@ mech_hp:        .res 1
 mech_boost:     .res 1
 mech_dash_tmr:  .res 1
 on_vault:       .res 1   ; Varro stands on a vault tile (fires once per visit)
+near_chest:     .res 1   ; 1 when standing next to an unopened treasure chest
+MAX_DROPS = 3
+drop_act:       .res MAX_DROPS
+drop_x:         .res MAX_DROPS
+drop_y:         .res MAX_DROPS
+drop_z:         .res MAX_DROPS
 
 ; ---- Screens ----
 page:           .res 1
@@ -620,6 +659,15 @@ lock_t:         .res 1   ; sniper laser lock
 spot:           .res 1   ; Varro's cover spot: row * 3 + col
 spec_dmg:       .res 1
 flash_t:        .res 1
+p_drink_t:      .res 1   ; drinking a draught: exposed while > 0
+p_shield:       .res 1   ; shield hits left for Varro (from duel supply box)
+box_type:       .res 1   ; 0 = none, 1..4 = DBOX_*
+box_node:       .res 1   ; arena node / cover spot (0..5)
+box_t:          .res 1   ; despawn timer (every 2 frames)
+box_cd:         .res 1   ; spawn cooldown (every 4 frames)
+box_x:          .res 1
+box_y:          .res 1
+box_hpup_done:  .res 1
 hud1:           .res 32
 hud2:           .res 32
 
