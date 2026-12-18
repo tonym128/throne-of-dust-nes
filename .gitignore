@@ -1,0 +1,5 @@
+/gen/
+/throne_of_dust.nes
+__pycache__/
+*.pyc
+*.sav

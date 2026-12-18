@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Titans: Throne of Dust, an NES open-world duel game</title>
+<meta name="description" content="A new NES game: walk nine 3D lands you can spin through 360 degrees, then duel nine champions from cover. Spare them or kill them. Free ROM, or play it in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Titans: Throne of Dust">
+<meta property="og:description" content="Nine lands. Nine champions. One throne. A free NES ROM.">
+<meta property="og:url" content="https://tonym128.github.io/throne-of-dust-nes/">
+<meta property="og:image" content="https://tonym128.github.io/throne-of-dust-nes/img/shot-title.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="img/icon.png">
+<link rel="preload" href="fonts/colossus.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <canvas class="world hero-world" id="hero" width="256" height="200"></canvas>
+  <div class="hero-copy">
+    <h1><img src="img/logo.webp" width="256" height="96" alt="Titans: Throne of Dust"></h1>
+    <p class="tagline">Nine lands.<br>Nine champions.<br>One throne.</p>
+    <p class="lede">The Unbar have no ruler. Whoever holds the Throne of Dust rules the stars, and nine champions have come to take it. You are Varro of Kesh. Walk the Nine Lands, find each champion’s duel ground, and decide what to do with them when they kneel.</p>
+    <p class="actions">
+      <a class="btn" href="https://github.com/tonym128/throne-of-dust-nes/releases/latest/download/throne_of_dust.nes">Download the ROM</a>
+      <a class="btn go" href="#play">Play it here</a>
+    </p>
+    <p class="small">Free, 2 MB. Play it in your browser, or download it for Mesen.</p>
+  </div>
+  <p class="hint"><span>Drag to rotate</span> <button type="button" id="spin" aria-pressed="true">Stop spin</button></p>
+</header>
+
+<main id="main">
+
+<section id="story" class="wrap split">
+  <div>
+    <h2>Two games, one cartridge</h2>
+    <p>Throne of Dust takes the story and the cover duels of <a href="https://tonym128.github.io/titans-of-war-nes/">Titans of War</a> and sets them inside the spinning 3D world of <a href="https://tonym128.github.io/colossus-zero-3d-nes/">Colossus Zero 3D</a>. Nothing loads between them: you walk up to a duel ground, the camera whips round, and the fight starts.</p>
+    <p>Go anywhere, in any order. The compass points at the nearest champion still holding a land. Every land has a healing spring, Legion handlers on patrol, and somewhere one hidden shrine.</p>
+  </div>
+  <img class="screen" src="img/shot-story.webp" width="256" height="240" alt="The story opens: a ringed planet and the Unbar war fleet">
+</section>
+
+<section id="world" class="wrap">
+  <h2>Spin every land</h2>
+  <p class="intro">Each land is pre-rendered from sixteen angles. Hold Select and press left or right to orbit the camera. Drag the picture to try it, or pick a land on the map.</p>
+  <div class="atlas">
+    <div class="atlas-view"><canvas class="world screen" id="atlas" width="256" height="200"></canvas></div>
+    <div>
+      <div class="map" id="map"></div>
+      <div id="biome"></div>
+    </div>
+  </div>
+</section>
+
+<section id="champions" class="wrap">
+  <h2 class="pink">Nine champions</h2>
+  <p class="intro">Every duel is a cover shootout, but no two champions fight the same way. Each has a style and a special that forces you out of your cover, and each turns savage at half health.</p>
+  <ul class="champs" id="champs"></ul>
+</section>
+
+<section id="duels" class="wrap">
+  <h2>Cover wears down</h2>
+  <div class="split top">
+    <ul class="feats">
+      <li><b>Six cover spots</b>Two rows, three columns. Every spot’s cover breaks under fire and lets half the damage through. Cover you’re not using slowly knits back together.</li>
+      <li><b>Specials</b>Arrow rain on your spot, a laser lock that burns through cover, firebombs that set it alight. Read the banner and move.</li>
+      <li><b>Eight weapons</b>Kill a champion and his weapon is yours. The bow charges, the gatling pins them down, the laser ignores cover and shields, the axe smashes shields, the revolver triples headshots.</li>
+      <li><b>Enraged</b>At half health a champion fights faster and hits harder. Khal-Zur changes his whole fight twice.</li>
+    </ul>
+    <div class="shots" style="grid-template-columns:1fr 1fr">
+      <button type="button"><img src="img/duel5.webp" width="256" height="240" loading="lazy" alt="Nyxara's laser lock crawls toward Varro on Cryo Ridge"><span>Nyxara locks on</span></button>
+      <button type="button"><img src="img/duel7.webp" width="256" height="240" loading="lazy" alt="Moghul Rust behind his shield at the Iron Bastion"><span>Moghul’s shield</span></button>
+      <button type="button"><img src="img/duel0.webp" width="256" height="240" loading="lazy" alt="Grexx's gatling at the Caldera Rim"><span>Grexx on the rim</span></button>
+      <button type="button"><img src="img/duel8.webp" width="256" height="240" loading="lazy" alt="Brutus Karg on the Trench Shore"><span>Brutus at the shore</span></button>
+    </div>
+  </div>
+</section>
+
+<section id="choices" class="wrap">
+  <h2>Spare them or kill them</h2>
+  <ul class="feats">
+    <li><b>Mercy has a price</b>Spare a champion and Varro heals in full, and Khal-Zur loses strength for every rival who walks away. Kill him and you take his weapon, or his gift.</li>
+    <li><b>The throne clock</b>While you fight, the others hunt each other. After every duel two rivals may meet off-screen. The winner ranks up and takes the loser’s arms. News comes in from the dust.</li>
+    <li><b>Three endings</b>Spare five or more, spare none, or something in between. Each ends the war differently.</li>
+    <li><b>New Game+</b>Finish once and start again with everything you took, against tougher champions, on one life.</li>
+    <li><b>Battery save</b>Save from the map at any time. The game saves itself after every duel. The browser version keeps your save too.</li>
+    <li><b>Skirmishes</b>Let a Legion handler touch you and you’re in a shootout on the spot, in that land’s own arena.</li>
+  </ul>
+</section>
+
+<section id="shots" class="wrap">
+  <h2>Straight off the screen</h2>
+  <div class="shots">
+    <button type="button"><img src="img/shot-ow-ashen-hub.webp" width="256" height="240" loading="lazy" alt="Varro in the Ashen Hub, the throne gate dark"><span>The Ashen Hub, gate sealed</span></button>
+    <button type="button"><img src="img/vs2.webp" width="256" height="240" loading="lazy" alt="The VS screen for Zahira"><span>Zahira, the trickster</span></button>
+    <button type="button"><img src="img/shot-map.webp" width="256" height="240" loading="lazy" alt="The pause map of the nine lands"><span>The map and your arms</span></button>
+    <button type="button"><img src="img/shot-ow-sporewood.webp" width="256" height="240" loading="lazy" alt="Varro walks the Sporewood"><span>The Sporewood</span></button>
+    <button type="button"><img src="img/duel3.webp" width="256" height="240" loading="lazy" alt="Voss runs between covers at the Aqueduct Basin"><span>Voss runs and guns</span></button>
+    <button type="button"><img src="img/shot-ow-iron-bastion.webp" width="256" height="240" loading="lazy" alt="Varro walks the Iron Bastion"><span>The Iron Bastion</span></button>
+  </div>
+</section>
+
+<section id="play" class="wrap">
+  <h2>Take the throne</h2>
+  <div class="emu" id="emu">
+    <div class="tv" id="tv">
+      <canvas class="screen" id="nes" width="256" height="240" aria-label="Titans: Throne of Dust, running in your browser"></canvas>
+      <div class="cover" id="cover">
+        <button type="button" class="btn go" id="power">Play in your browser</button>
+        <p class="small" id="emu-msg" aria-live="polite">Loads 2 MB. Sound on. Your save stays in this browser.</p>
+      </div>
+    </div>
+    <p class="emu-bar" id="emu-bar" hidden>
+      <button type="button" id="pause">Pause</button>
+      <button type="button" id="reset">Restart</button>
+      <button type="button" id="mute" aria-pressed="false">Sound off</button>
+      <button type="button" id="full">Full screen</button>
+    </p>
+    <div class="pad" id="pad" hidden>
+      <div class="dpad" id="dpad" role="img" aria-label="D-pad"></div>
+      <div class="mid"><button type="button" data-b="4">Select</button><button type="button" data-b="8">Start</button></div>
+      <div class="ab"><button type="button" data-b="2">B</button><button type="button" data-b="1">A</button></div>
+    </div>
+    <p class="small keys"><b>Keyboard</b> arrows or WASD move, X is A, Z is B, Shift is Select, Enter is Start, Esc pauses. <b>Gamepad</b> plug one in and press a button. <b>Phone</b> touch buttons appear under the screen.</p>
+  </div>
+  <div class="split top after">
+  <div>
+    <h3>Or play it in Mesen</h3>
+    <ol class="steps">
+      <li><a href="https://github.com/tonym128/throne-of-dust-nes/releases/latest/download/throne_of_dust.nes">Download the ROM</a>.</li>
+      <li>Get <a href="https://www.mesen.ca/">Mesen</a>, a free and accurate NES emulator.</li>
+      <li>Open the ROM and press Start.</li>
+    </ol>
+    <p class="small">The browser version runs on <a href="https://github.com/kgabis/agnes">agnes</a>, a small open-source NES emulator, with the MMC5 support this cartridge needs added. Other emulators need full MMC5 support, including ExGrafix and 64 KB of battery RAM. It hasn’t been tried on a real console yet. If you do, <a href="https://github.com/tonym128/throne-of-dust-nes/issues">tell us what happened</a>.</p>
+  </div>
+  <div>
+  <table>
+    <caption>In the Nine Lands</caption>
+    <tr><th scope="row">D-pad</th><td>Walk</td></tr>
+    <tr><th scope="row">A / B</th><td>Jump / fire</td></tr>
+    <tr><th scope="row">Select</th><td>Compass to the nearest champion</td></tr>
+    <tr><th scope="row">Select + ◀ ▶</th><td>Spin the camera</td></tr>
+    <tr><th scope="row">Select + ▲ / ▼</th><td>Free camera / snap behind</td></tr>
+    <tr><th scope="row">Start</th><td>Map. Select on the map saves.</td></tr>
+  </table>
+  <table>
+    <caption>In a duel</caption>
+    <tr><th scope="row">Hold B</th><td>Lean out and aim</td></tr>
+    <tr><th scope="row">A</th><td>Fire (hold to draw the bow)</td></tr>
+    <tr><th scope="row">D-pad in cover</th><td>Dash to another spot</td></tr>
+    <tr><th scope="row">A in cover</th><td>Blind fire</td></tr>
+    <tr><th scope="row">Select</th><td>Next weapon</td></tr>
+  </table>
+  </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <p>Titans: Throne of Dust is an independent homebrew game. It is not affiliated with or endorsed by Nintendo. The 3D overworld engine comes from Colossus Zero 3D, which was inspired by Benj Edwards’ <a href="https://www.bxfoundry.com/bx3d/">BX3D engine</a> at BX Foundry.</p>
+  <p><a href="https://github.com/tonym128/throne-of-dust-nes">Source</a> <a href="https://github.com/tonym128/throne-of-dust-nes/releases">All releases</a></p>
+</footer>
+
+<dialog id="zoom"><form method="dialog"><button aria-label="Close screenshot"><img alt=""><span></span></button></form></dialog>
+<noscript><style>.hint,.atlas{display:none}</style></noscript>
+<script src="site.js"></script>
+<script src="play/play.js"></script>
+</body>
+</html>
