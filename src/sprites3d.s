@@ -716,6 +716,8 @@ render_3d_sprites:
 
     ; --- Draw Current Room's 3D Treasure Chest ---
     ldx ow_room
+    lda room_chest_item,x   ; 0 = this land has no chest
+    jeq @draw_drops
     lda room_chest_x,x
     sta tmp0
     lda room_chest_y,x

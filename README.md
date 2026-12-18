@@ -24,12 +24,13 @@ It needs an emulator with full MMC5 support (ExGrafix, 64 KB of battery PRG-RAM)
 - **Spare or kill.** Sparing heals Varro fully and weakens Khal-Zur. Killing gives you his
   arms and heals 40% of max HP (skirmish wins heal 10 HP). Three endings, decided by how many you spared.
 - **Getting health back.**
-  - *Overworld:* every land has a treasure chest (health box, max HP up, draught or shield) and a
-    healing spring that restores HP and refills draughts. Foes you shoot drop health boxes, shields,
-    draughts or max HP ups.
+  - *Overworld:* every land has a healing spring that restores HP and refills draughts. Only two
+    treasure chests exist: a health box in the Ashen Hub and a shield in the Iron Bastion. About one
+    foe in five drops a health box, shield, draught or max HP up.
   - *Shields:* each charge stops one hit, in the overworld or in a duel (up to 5). Charges you pick
     up in the Nine Lands come with you into the next duel, and what's left comes back out.
-  - *Duels:* supply boxes appear at cover spots (health, draught, max HP up, shield). Shoot one or
+  - *Duels:* supply boxes appear at cover spots (health, draught, max HP up, shield): three in a
+    champion duel, one in a skirmish. Shoot one or
     dash to its spot to claim it. Start drinks a draught (+30 HP) but leaves you exposed for a second.
   - *Winning:* killing a champion heals 40% of max HP, sparing one heals fully, a skirmish win heals 10.
 - **The throne clock.** After each of your duels two rival champions may fight off

@@ -127,6 +127,8 @@ SHIELD_MAX    = 5    ; shield charges: each one stops a hit
 SHIELD_PICKUP = 2    ; charges in an overworld shield
 SHIELD_BOX    = 3    ; charges in a duel supply box
 
+DUEL_BOXES    = 3    ; supply boxes in a champion duel
+SKIRM_BOXES   = 1    ; supply boxes in an overworld skirmish
 DBOX_POTION   = 1
 DBOX_HEAL     = 2
 DBOX_HPUP     = 3
@@ -668,6 +670,7 @@ box_cd:         .res 1   ; spawn cooldown (every 4 frames)
 box_x:          .res 1
 box_y:          .res 1
 box_hpup_done:  .res 1
+box_left:       .res 1   ; supply boxes still to come this duel
 hud1:           .res 32
 hud2:           .res 32
 

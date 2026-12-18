@@ -253,15 +253,16 @@ def write_ow3d_tables(path, champ_names):
             f.write("    .byte " + ",".join(str(p[1]) for p in r["en_xy"]) + "\n")
         # World treasure chests: one per room (verified open-floor coords), items: 1=draught, 2=heal, 3=hp_up, 4=shield
         room_chests = [
-            (180, 116, 3),  # 0 Caldera Rim: Health Up
-            (84,  124, 1),  # 1 Sporewood: Draught
-            (76,  124, 4),  # 2 Glass Dunes: Shield
-            (172, 116, 3),  # 3 Aqueduct Basin: Health Up
+            # item 0 = no chest in that land: only two chests in the world
+            (180, 116, 0),  # 0 Caldera Rim
+            (84,  124, 0),  # 1 Sporewood
+            (76,  124, 0),  # 2 Glass Dunes
+            (172, 116, 0),  # 3 Aqueduct Basin
             (172, 148, 2),  # 4 Ashen Hub: Health Heal (right near start)
-            (84,  124, 1),  # 5 Cryo Ridge: Draught
-            (76,  116, 3),  # 6 Rust Canyon: Health Up
+            (84,  124, 0),  # 5 Cryo Ridge
+            (76,  116, 0),  # 6 Rust Canyon
             (84,  116, 4),  # 7 Iron Bastion: Shield
-            (68,  116, 1),  # 8 Trench Shore: Draught
+            (68,  116, 0),  # 8 Trench Shore
         ]
         f.write("room_chest_x:\n    .byte " + ",".join(str(c[0]) for c in room_chests) + "\n")
         f.write("room_chest_y:\n    .byte " + ",".join(str(c[1]) for c in room_chests) + "\n")

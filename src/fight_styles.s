@@ -676,6 +676,8 @@ box_tick:
     beq @r
     lda box_type
     jne @active
+    lda box_left            ; this duel's boxes all used up
+    beq @r
     ; wait for spawn cooldown (every 4th frame)
     lda frame_lo
     and #$03
@@ -752,6 +754,7 @@ box_tick:
     lda #DBOX_HEAL
 @t_set:
     sta box_type
+    dec box_left
     lda #240                ; ~8 seconds before despawn
     sta box_t
     lda banner_t

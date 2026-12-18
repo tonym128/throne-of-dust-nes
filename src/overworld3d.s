@@ -1936,6 +1936,9 @@ chest_mark_open:
 check_near_chest:
     lda #$00
     sta near_chest
+    ldx ow_room
+    lda room_chest_item,x   ; 0 = this land has no chest
+    beq @far
     jsr chest_is_open
     bne @far
     ldx ow_room
@@ -1979,6 +1982,11 @@ open_room_chest:
 ; Spawn a loot drop where enemy slot Y just died (preserves X and Y)
 spawn_drop_from_en:
     stx tmp6
+    jsr rng_next
+    cmp #51                 ; 51/256 = 20% of kills drop loot
+    bcc @roll
+    rts
+@roll:
     ldx #$00
 @f:
     lda drop_act,x

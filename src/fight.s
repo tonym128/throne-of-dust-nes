@@ -158,6 +158,13 @@ fight_init:
     sta p_shield
     lda #45                 ; first supply box drops in ~3 seconds
     sta box_cd
+    ldx #DUEL_BOXES         ; a champion duel brings 3 boxes...
+    lda champ
+    cmp #SKIRMISH
+    bcc @boxes
+    ldx #SKIRM_BOXES        ; ...a skirmish just 1
+@boxes:
+    stx box_left
     lda #$FF
     sta burn_spot
     ldx #NUM_SHOTS - 1

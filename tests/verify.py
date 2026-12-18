@@ -414,26 +414,39 @@ def main():
     r.set_ram("invuln_tmr", 255)
     r.set_ram("ow_calm", 255)
 
-    # Also test real enemy kill drops a loot box
-    r.set_ram("en_act", 1, 0)
-    r.set_ram("en_x", 150, 0)
-    r.set_ram("en_y", 148, 0)
-    r.set_ram("en_z", 11, 0)
-    r.set_ram("en_hp", 1, 0)
-    r.set_ram("pilot_x", 120)
-    r.set_ram("pilot_y", 148)
-    r.set_ram("bul_act", 1, 0)
-    r.set_ram("bul_x", 148, 0)
-    r.set_ram("bul_y", 148, 0)
-    r.set_ram("bul_z", 15, 0)
-    r.set_ram("bul_dx", 2, 0)
-    r.set_ram("bul_dy", 0, 0)
-    r.set_ram("bul_tmr", 20, 0)
-    r.set_ram("bul_pow", 1, 0)
-    r.step(6)
-    check(r.ram("en_act", 0) == 0 and r.ram("drop_act", 0) in (1, 2, 3),
-          f"killing an overworld foe drops a loot box (kind={r.ram('drop_act', 0)})")
-    g.shot("12_enemy_drop")
+    # Real enemy kills drop loot only ~20% of the time
+    drops = 0
+    shot_taken = False
+    for k in range(60):
+        r.set_ram("drop_act", 0, 0)
+        r.set_ram("drop_act", 0, 1)
+        r.set_ram("drop_act", 0, 2)
+        r.set_ram("rng_lo", (k * 37 + 11) & 0xFF)
+        r.set_ram("rng_hi", (k * 91 + 5) & 0xFF)
+        r.set_ram("en_act", 1, 0)
+        r.set_ram("en_x", 150, 0)
+        r.set_ram("en_y", 148, 0)
+        r.set_ram("en_z", 11, 0)
+        r.set_ram("en_hp", 1, 0)
+        r.set_ram("pilot_x", 120)
+        r.set_ram("pilot_y", 148)
+        r.set_ram("bul_act", 1, 0)
+        r.set_ram("bul_x", 148, 0)
+        r.set_ram("bul_y", 148, 0)
+        r.set_ram("bul_z", 15, 0)
+        r.set_ram("bul_dx", 2, 0)
+        r.set_ram("bul_dy", 0, 0)
+        r.set_ram("bul_tmr", 20, 0)
+        r.set_ram("bul_pow", 1, 0)
+        r.step(6)
+        if any(r.ram("drop_act", i) for i in range(3)):
+            drops += 1
+            if not shot_taken:
+                g.shot("12_enemy_drop")
+                shot_taken = True
+    check(4 <= drops <= 22, f"about 1 in 5 foe kills drop loot (got {drops}/60)")
+    for i in range(3):
+        r.set_ram("drop_act", 0, i)
 
     # 7c. Healing spring refills draughts
     r.set_ram("v_draughts", 1)
@@ -497,9 +510,12 @@ def main():
     g.shot("13_duel_drink")
     # Verify exposure: enemy shot landing while drinking hits even in cover (doesn't just chip cover)
     r.set_ram("e_acc_bonus", 200)       # guarantee accuracy hit
-    r.set_ram("sh_t", 1, 3)             # enemy shot slot 3 landing next frame
-    r.set_ram("sh_tot", 5, 3)
-    r.step(3)
+    for _ in range(3):                  # accuracy caps at 250/256: allow a rare miss
+        r.set_ram("sh_t", 1, 3)         # enemy shot slot 3 landing next frame
+        r.set_ram("sh_tot", 5, 3)
+        r.step(3)
+        if r.ram("p_hp") < 70:
+            break
     check(r.ram("p_hp") < 70, f"enemy shot hits Varro during drinking exposure window (70 -> {r.ram('p_hp')})")
     r.set_ram("e_acc_bonus", 0)
     r.step(70)
@@ -512,6 +528,9 @@ def main():
         r.step(1)
     check(r.ram("box_type") in (1, 2, 3, 4), f"supply box spawns during duel (type={r.ram('box_type')})")
     g.shot("14_duel_box")
+    expect_left = 2 if r.ram("champ") < 9 else 0
+    check(r.ram("box_left") == expect_left,
+          f"a champion duel has 3 boxes, a skirmish 1 (left after first: {r.ram('box_left')})")
 
     # Test shooting a Shield supply box directly
     r.set_ram("box_type", 4)            # DBOX_SHIELD
@@ -552,6 +571,13 @@ def main():
     r.step(40)
     check(r.ram("spot") == 4 and r.ram("box_type") == 0 and r.ram("v_maxhp") == max_before + 10,
           f"dashing to a box collects it (spot={r.ram('spot')}, maxhp={r.ram('v_maxhp')})")
+
+    # Once a duel's boxes are used up, no more appear
+    r.set_ram("box_left", 0)
+    r.set_ram("box_type", 0)
+    r.set_ram("box_cd", 1)
+    r.step(400)
+    check(r.ram("box_type") == 0, "no supply boxes after the duel's allowance is spent")
 
     print()
     if failures:
