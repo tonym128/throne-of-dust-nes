@@ -1,8 +1,8 @@
 # Titans: Throne of Dust
 
-An NES game. The story and cover duels of **Titans of War** take place in the spinning
-3D world of **Colossus Zero 3D**. Walk the Nine Lands in any order, find each
-champion's duel ground, and spare or kill them when they kneel.
+An NES open-world duel game. Walk the Nine Lands, spinning 3D worlds you can orbit
+through 360 degrees, in any order. Find each champion's duel ground, fight them from
+cover, and spare or kill them when they kneel.
 
 **Play it in your browser:** https://tonym128.github.io/throne-of-dust-nes/
 **ROM:** see [Releases](https://github.com/tonym128/throne-of-dust-nes/releases).
